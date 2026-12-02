@@ -49,7 +49,7 @@ A full example is in [examples/system-map.md](examples/system-map.md).
 ### 1. The pi package (skill + extension)
 
 ```bash
-pi install git:github.com/<you>/system-map
+pi install git:github.com/jesusbarrientos/system-map
 ```
 
 Then `/reload` in pi. That gives you the skill, the `system_live` tool and the `/live` command. Try it: ask the agent
@@ -61,7 +61,7 @@ your profile name) next to the project name in the viewers.
 ### 2. The Herdr panel (optional)
 
 ```bash
-git clone https://github.com/<you>/system-map && cd system-map
+git clone https://github.com/jesusbarrientos/system-map && cd system-map
 node herdr/install.mjs
 ```
 
