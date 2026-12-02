@@ -4,12 +4,13 @@
  *
  * Open a split next to pi (Ghostty: ⌘D; tmux: prefix + %) and run:  node watch.mjs
  * It connects by itself to the live-map local viewer (127.0.0.1:4777–4806). If there are several pi sessions,
- * it picks the one for the repo you run it from (same folder name). Options: --port N
+ * it picks the one for the repo you run it from (same folder name). Options: --port N, --map <id> (which map; by default the one the agent asked for, else the system map)
  * No dependencies; Node standard library only.
  */
 import path from "node:path";
 
 const argv = process.argv.slice(2);
+const mapArg = argv.includes("--map") ? argv[argv.indexOf("--map") + 1] : null;
 const portArg = argv.includes("--port") ? Number(argv[argv.indexOf("--port") + 1]) : 0;
 const want = path.basename(process.cwd());
 const PORT_FROM = 4777, PORT_TO = 4806;
@@ -106,12 +107,14 @@ function render(st, status) {
 		}
 		if (!(st.plan || []).length) L.push(seg(["  (no plan published)", S.dim]));
 		L.push("");
-		L.push(seg(["SYSTEM", S.grey]));
+		const list = st.maps?.length ? st.maps : st.map ? [{ id: "system", title: "System", source: st.map }] : [];
+		const cur = list.find((m) => m.id === mapArg) || list.find((m) => m.id === st.view) || list[0];
+		L.push(seg([cur ? cur.title.toUpperCase() : "SYSTEM", S.grey], [list.length > 1 ? "  (" + list.map((m) => m.id).join(" · ") + ")" : "", S.dim]));
 		const now = Date.now(), hot = {};
 		for (const [id, t] of Object.entries(st.touched || {})) hot[id] = now - t.ts < 45000 ? t.mode : "seen";
 		for (const id of st.focus || []) hot[id] = "edit";
-		if (st.map) {
-			const g = parseMap(st.map);
+		if (cur) {
+			const g = parseMap(cur.source);
 			for (const id of layers(g)) {
 				const n = g.nodes.get(id);
 				const h = hot[id];

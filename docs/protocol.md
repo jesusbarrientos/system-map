@@ -21,7 +21,12 @@ One JSON snapshot:
   "touched": { "api": { "ts": 1796211868522, "mode": "edit", "count": 2 } },
   "log": ["10:14:02 Editing component \"api\""],
   "map": "flowchart LR\n  …",
-  "doc": "# System map …"
+  "doc": "# System map …",
+  "maps": [
+    { "id": "system", "title": "System", "kind": "system", "type": "flowchart", "source": "flowchart LR\n  …", "doc": "# System map …" },
+    { "id": "checkout", "title": "Checkout", "kind": "flow", "type": "flowchart", "source": "flowchart LR\n  …", "doc": "<!-- tab: Checkout -->\n# Checkout flow …" }
+  ],
+  "view": "checkout"
 }
 ```
 
@@ -32,8 +37,10 @@ One JSON snapshot:
 | `note`, `plan`, `focus` | What the agent published with the `system_live` tool. `status` is `pending`, `doing`, `done` or `blocked`. |
 | `touched` | Components whose paths (`%% path:` lines) the agent read (`mode: "read"`) or edited (`"edit"`) in this task, with a timestamp in ms. |
 | `log` | Last 40 activity lines (component names only). |
-| `map` | The mermaid source of `.agents/system-map.md`, or `null`. |
-| `doc` | The whole markdown file (clients read the component table from it), or `null`. |
+| `map` | The mermaid source of `.agents/system-map.md`, or `null` (kept for older clients). |
+| `doc` | The whole markdown file of the system map (clients read the component table from it), or `null`. |
+| `maps` | Every map of the project: the system map first, then the files of `.agents/maps/` by file name. `type` is the diagram type of the first mermaid block (`flowchart`, `sequenceDiagram`…). Empty when the project has none. |
+| `view` | The `id` of the map the agent asked to show with `system_live`'s `map` argument (empty when it did not). Clients switch to it when the value changes. |
 
 ## `GET /events`
 

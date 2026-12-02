@@ -1,6 +1,6 @@
 ---
 name: system-map
-description: Create or update the system map (`.agents/system-map.md`) in the current directory, from what has been discussed and what is visible in the code or infrastructure. Use when the user says "update the system map", "create/build/draw the map", "add this to the map", "how is this built" or "what components are there", when you enter a directory without a map before making structural changes, and after an architecture decision. Do not use for changes internal to one component or for product documentation (wiki-docs).
+description: Create or update the system map (`.agents/system-map.md`) and flow / use-case maps (`.agents/maps/*.md`) in the current directory, from what has been discussed and what is visible in the code or infrastructure. Use when the user says "update the system map", "create/build/draw the map", "add this to the map", "how is this built", "what components are there", "show me the flow of …" or "map the … use case", when you enter a directory without a map before making structural changes, and after an architecture decision. Do not use for changes internal to one component or for product documentation (wiki-docs).
 ---
 
 # System map
@@ -12,7 +12,20 @@ What the viewer can draw (coloured groups, two-way arrows, styles, paths → com
 
 ## Where it lives
 
-`.agents/system-map.md` **in the current directory** (`cwd`), whether it is a repo or the root of several repos. At the root of several repos the map describes **the whole system** (not a list of arrows between repos): each component says which repo it belongs to. Decisions go in `.agents/decisions/NNNN-title.md`. There is no other valid location (nothing under `docs/architecture/`).
+`.agents/system-map.md` (and flows in `.agents/maps/`) **in the current directory** (`cwd`), whether it is a repo or the root of several repos. At the root of several repos the map describes **the whole system** (not a list of arrows between repos): each component says which repo it belongs to. Decisions go in `.agents/decisions/NNNN-title.md`. There is no other valid location (nothing under `docs/architecture/`).
+
+## Flows and use cases (several maps)
+
+The system map answers "what exists". A **flow map** answers "what happens when …": one use case, one request, one failure path.
+Each lives in its own file, `.agents/maps/<name>.md` (a file name may start with `NN-` to order the tabs), and shows as a **tab** next to **System** in the viewers.
+
+- Create one when the user asks how a specific flow works, or when explaining one would take more than a few arrows. Do not duplicate the system map: a flow draws **only the components involved**, using **the same ids** as the system map (that is what makes the highlights and the component cards work across tabs).
+- Number the steps in the arrow labels (`-->|2. POST /charges|`); keep ≤ 12 nodes; write the steps and the failure modes as text under the diagram.
+- Tab name: `<!-- tab: Checkout -->` on the first line, else the `# ` heading, else the file name.
+- If a flow needs a component the system map lacks, add it to the system map first.
+- To **show** a flow while you explain it, call `system_live` with `map: "<id>"` (the file name without `NN-` and `.md`; `system` for the system map).
+- The Herdr panel draws flowcharts only. A `sequenceDiagram` is fine for the browser viewer (`/live`) and GitHub; use a flowchart when the user wants it in the panel.
+- Same update rules as the system map (read first, update, do not rewrite). Full syntax and a template: `references/capabilities.md`, `references/template.md`.
 
 ## When the user asks to update the map
 
@@ -44,5 +57,6 @@ What the viewer can draw (coloured groups, two-way arrows, styles, paths → com
 
 - The conversation asserts things the code does not have yet: record them as `planned`, not `exists`.
 - Do not invent databases or queues you cannot see and were not told about: mark them `?`.
+- A flow map that invents its own ids breaks the highlights and the cards: copy the ids from the system map.
 - The temptation is to draw folders as components: ask "is this deployed or does it fail on its own?".
 - An outdated map is worse than none: if a change alters an arrow, the map is updated in the same turn.

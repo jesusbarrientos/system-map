@@ -8,7 +8,7 @@ Reference for everything `.agents/system-map.md` can express and how the viewers
 |---|---|---|
 | Herdr app panel | **Map** button (top bar), `cmd-alt-m`; installed with `node herdr/install.mjs` | everything in this document, live, following the focused terminal |
 | Browser | `/live` in pi | standard mermaid rendering, highlighted components |
-| Terminal panel | `/live side` or `node …/live-map/watch.mjs` | list of components and arrows (no groups or styles) |
+| Terminal panel | `/live side` or `node …/live-map/watch.mjs [--map <id>]` | list of components and arrows of one map (no groups or styles) |
 | GitHub / Obsidian / VS Code | open the file | standard mermaid |
 
 ## Syntax read by the Herdr panel
@@ -38,6 +38,17 @@ Reference for everything `.agents/system-map.md` can express and how the viewers
 
 **Ignored:** `direction`, `linkStyle`, `click`, `%%` (except `path:`), arrows to groups. The layout is always top-to-bottom by layers; line order barely matters and `LR`/`TD` changes nothing in the panel.
 
+## Several maps (tabs)
+
+- `.agents/system-map.md` is the **System** tab. Every `.agents/maps/*.md` with a mermaid block is one more tab, ordered by file name (`01-checkout.md`, `02-refund.md`); a leading `NN-` is dropped from the id and the label. A project may have flows only.
+- **Tab label:** `<!-- tab: Checkout -->` (anywhere in the file), else the first `# ` heading, else the file name. **Id:** the file name without `NN-` and `.md`; `system` for the system map; a repeated id gets `-2`.
+- The **first** mermaid block of a file is the diagram. Anything else in the file (steps, failure modes, notes) is for people and for the component table.
+- **Ids are shared across maps.** A component keeps its id in every tab, so highlights, paths (`%% path:` lines of any map are merged) and cards (the component table of any map) work everywhere. Positions, zoom and pan are remembered per map.
+- A tab shows an orange dot when an active component (edited, read, or in the plan's `doing` step) belongs to it.
+- The agent can switch the user's tab: `system_live` with `map: "<id>"`; the panel follows each new request once, and the user can still click another tab.
+- **Diagram types:** the Herdr panel draws `flowchart`/`graph`; for other types (for example `sequenceDiagram`) it says so and points to `/live`, where the browser viewer renders any Mermaid diagram.
+- Flow arrows: number the steps in the labels (`-->|2. POST /charges|`); labels are always shown on small maps.
+
 ## Component table (the card)
 
 - The **first markdown table with an `Id` column** feeds the card: clicking a box shows the other columns of its row (up to 4, skipping empty ones and `—`).
@@ -54,7 +65,7 @@ Reference for everything `.agents/system-map.md` can express and how the viewers
 ## The `system_live` tool (the agent publishes what it does)
 
 - `plan`: steps `{ step, status: pending|doing|done|blocked, components?: [ids] }`, in component language, never file language.
-- `focus`: ids you are modifying now. `note`: one sentence about what you are doing and why.
+- `focus`: ids you are modifying now. `note`: one sentence about what you are doing and why. `map`: id of the tab to show (`system` or a flow's id).
 - Use **the map's ids**. Publish the plan when starting a multi-step task and update it when the step changes.
 
 ## Size and legibility

@@ -40,9 +40,10 @@ flowchart LR
 - **Two-way connections** drawn as one line with two arrowheads; dashed lines for async; labels for protocols.
 - **Paths → components** (`%% path:`) so the agent's edits light up the right box.
 - A **component table** whose rows open as a card when you click a box.
+- **Several maps as tabs:** the system map plus one map per **flow or use case** (`.agents/maps/01-checkout.md`, …), all sharing the same component ids. The agent can open the right tab while it explains a flow.
 
 Everything the viewer understands is in [skills/system-map/references/capabilities.md](skills/system-map/references/capabilities.md).
-A full example is in [examples/system-map.md](examples/system-map.md).
+A full example is in [examples/system-map.md](examples/system-map.md), with two flows in [examples/maps/](examples/maps/).
 
 ## Install
 
@@ -98,6 +99,7 @@ system language, stop before architecture decisions, publish the plan with `syst
 folder contains that terminal's cwd), so switching agent or space switches the map. It remembers per terminal whether it
 is open and how wide. Toggle it with **Map** or `cmd-alt-m`.
 
+- **Tabs** — *System* plus a tab per flow (`.agents/maps/*.md`); a dot marks the tabs where the agent is working; the agent can switch the tab for you.
 - **Focus / All** — Focus draws what the agent touches plus its neighbours; All draws everything.
 - **Orange pulsing** = being modified · **blue** = being read · stronger border = touched in this task.
 - **Drag a box** to move it (remembered per folder); drag a **group** to move all its members; drag the **background** to pan;
@@ -105,7 +107,7 @@ is open and how wide. Toggle it with **Map** or `cmd-alt-m`.
 - Click a box for its card (the row of your component table).
 
 **In the browser** (`/live`) you get the standard Mermaid render with the active components highlighted. **In the terminal**
-(`/live side`, or `node extensions/live-map/watch.mjs` in a split) you get the plan, the components with their arrows and
+(`/live side`, or `node extensions/live-map/watch.mjs [--map <id>]` in a split) you get the plan, the components with their arrows and
 the activity — no browser needed. `/live off` stops the viewer.
 
 ## How it works

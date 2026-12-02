@@ -69,3 +69,28 @@ Date: <YYYY-MM-DD> · Status: proposed | accepted | superseded by NNNN
 ## Cost and consequences
 <What gets harder, what must be operated, when to revisit.>
 ```
+
+# Template: a flow / use case (`.agents/maps/NN-name.md`)
+
+```markdown
+<!-- tab: Checkout -->
+# Checkout flow
+
+One sentence: what triggers it and what the user gets. Same component ids as the system map.
+
+```mermaid
+flowchart LR
+  customer((Customer))
+  web([Web app])
+  api[Payments API]
+  worker[Reconciliation worker]
+  customer -->|1. pays| web
+  web -->|2. POST /charges| api
+  api -.->|3. publish ChargeCreated| worker
+```
+
+## Steps
+1. …
+
+**Failure modes:** what happens when a step fails, and what is retried.
+```

@@ -43,6 +43,10 @@ export default class LiveMap extends View {
     this.sig = "";
     this.mode = props()?.mode === "all" ? "all" : "focus"; // props only come from tab.new (tests)
     this.selected = null;
+    try { this.tabs = JSON.parse(localStorage.getItem("tabs") ?? "{}") || {}; } catch { this.tabs = {}; }
+    this.lastViews = {};
+    this.views = {};
+    this.parsed = new Map();
     this.busyPoll = false;
     this.gsize = { width: 360, height: 400 };
     try { this.panelStore = JSON.parse(localStorage.getItem("panel-state") ?? "{}") || {}; } catch { this.panelStore = {}; }
@@ -107,7 +111,7 @@ export default class LiveMap extends View {
           try { states.push(JSON.parse(line)); } catch { /* partial line */ }
         }
         this.states = states;
-        const sig = JSON.stringify(states.map((s) => [s.dir, s.busy, s.note, s.plan, s.focus, Object.entries(s.touched || {}).map(([k, v]) => [k, v.mode, Date.now() - v.ts < 45000]), (s.map || "").length, (s.doc || "").length]));
+        const sig = JSON.stringify(states.map((s) => [s.dir, s.busy, s.note, s.plan, s.focus, Object.entries(s.touched || {}).map(([k, v]) => [k, v.mode, Date.now() - v.ts < 45000]), (s.map || "").length, (s.doc || "").length, s.view, (s.maps || []).map((m) => m.id + ":" + m.source.length + ":" + m.doc.length)]));
         if (sig !== this.sig) { this.sig = sig; cx.notify(); }
       } finally {
         this.busyPoll = false;
@@ -126,11 +130,28 @@ export default class LiveMap extends View {
   }
 
   // A pill like the ones in Herdr's panels.
-  pill(t, id, label, active, onClick) {
-    return div().id(id).px(9).h(24).flex().items_center().rounded(6).text_size(11).cursor_pointer()
+  pill(t, id, label, active, onClick, dot = false) {
+    return div().id(id).px(9).h(24).gap(5).flex().items_center().rounded(6).text_size(11).cursor_pointer()
       .border_1().border_color(active ? t.border : "#00000000").bg(active ? t.selected : t.background)
       .text_color(active ? t.foreground : t.muted).hover((s) => s.bg(active ? t.selected : t.hover))
-      .on_click(onClick).child(label);
+      .on_click(onClick).child(div().truncate().child(label))
+      .when(dot, (el) => el.child(div().w(6).h(6).rounded_full().bg(EDIT).flex_none()));
+  }
+
+  // The maps of a session: the system map and any flow / use-case maps (older extensions only send `map`).
+  mapsOf(state) {
+    if (state?.maps?.length) return state.maps;
+    return state?.map ? [{ id: "system", title: "System", kind: "system", type: "flowchart", source: state.map, doc: state.doc }] : [];
+  }
+  parse(source) {
+    let g = this.parsed.get(source);
+    if (!g) { g = parseMap(source); this.parsed.set(source, g); if (this.parsed.size > 40) this.parsed.delete(this.parsed.keys().next().value); }
+    return g;
+  }
+  setTab(dir, id) {
+    this.tabs[dir] = id;
+    this.selected = null;
+    try { localStorage.setItem("tabs", JSON.stringify(this.tabs)); } catch { /* no storage */ }
   }
 
   render(cx) {
@@ -145,8 +166,16 @@ export default class LiveMap extends View {
     }
     const plan = state?.plan || [];
     const busy = Boolean(state?.busy);
-    const g = state?.map ? parseMap(state.map) : null;
-    const cards = parseCards(state?.doc);
+    const maps = this.mapsOf(state);
+    if (state?.view && state.view !== this.lastViews[dir] && maps.some((m) => m.id === state.view)) {
+      this.lastViews[dir] = state.view; // the agent asked for this map
+      this.setTab(dir, state.view);
+    }
+    const cur = maps.find((m) => m.id === this.tabs[dir]) ?? maps[0] ?? null;
+    const flow = !cur || cur.type === "flowchart";
+    const g = cur && flow ? this.parse(cur.source) : null;
+    const cards = new Map();
+    for (const m of maps) for (const [id, rows] of parseCards(m.doc)) if (!cards.has(id)) cards.set(id, rows);
     const sel = this.selected && cards.get(this.selected);
 
     const card = v_flex().id("lm-root").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
@@ -162,6 +191,12 @@ export default class LiveMap extends View {
       .when(Boolean(g), (el) => el
         .child(this.pill(t, "m-focus", "Focus", this.mode === "focus", (_e, cx) => { this.mode = "focus"; cx.notify(); }))
         .child(this.pill(t, "m-all", "All", this.mode === "all", (_e, cx) => { this.mode = "all"; cx.notify(); }))));
+
+    if (state && maps.length > 1) {
+      const isHot = (m) => m.type === "flowchart" && Object.keys(hot).some((id) => hot[id] !== "seen" && this.parse(m.source).nodes.has(id));
+      card.child(h_flex().flex_none().px(10).py(6).gap(4).items_center().border_b(1).border_color(t.border).overflow_hidden()
+        .children(maps.map((m) => this.pill(t, `tab-${m.id}`, m.title, m.id === cur?.id, (_e, cx) => { this.setTab(dir, m.id); cx.notify(); }, isHot(m)))));
+    }
 
     if (!state) {
       return card.child(v_flex().p(14).gap(4)
@@ -181,8 +216,12 @@ export default class LiveMap extends View {
     }
 
     // Graph (fills the rest; measures itself).
-    if (!g) {
+    if (!cur) {
       card.child(div().p(14).text_size(12).text_color(t.muted).child("This folder has no .agents/system-map.md. Ask the agent: \"update the system map\"."));
+    } else if (!g) {
+      card.child(v_flex().p(14).gap(4)
+        .child(div().text_size(12).text_color(t.muted).child(`"${cur.title}" is a ${cur.type} diagram.`))
+        .child(div().text_size(11).text_color(t.dim).child("This panel draws flowcharts only. Open it with /live in a browser, or write it as a flowchart.")));
     } else {
       const active = new Set([...Object.keys(hot).filter((id) => hot[id] !== "seen"), ...plan.flatMap((p) => (p.status === "doing" ? p.components || [] : []))]);
       const ids = pickIds(g, active, this.mode);
@@ -191,7 +230,7 @@ export default class LiveMap extends View {
         .on_size_change((size, cx) => {
           if (Math.abs(size.width - this.gsize.width) > 2 || Math.abs(size.height - this.gsize.height) > 2) { this.gsize = size; cx.notify(); }
         })
-        .child(this.graph(t, g, ids, hot, Math.max(120, this.gsize.width / az), Math.max(120, this.gsize.height / az))));
+        .child(this.graph(t, g, ids, hot, Math.max(120, this.gsize.width / az), Math.max(120, this.gsize.height / az), cur.id)));
     }
 
     // Card of the selected component (like the commit bar: a bordered footer).
@@ -208,13 +247,16 @@ export default class LiveMap extends View {
   // ---- view: zoom, pan and moved boxes -------------------------------------------------------
   appZoom() { try { return settings().zoom || 1; } catch { return 1; } }
 
-  loadPos(dir) {
-    if (this.posDir === dir) return;
-    this.posDir = dir;
-    try { this.pos = JSON.parse(localStorage.getItem(`pos:${dir}`) ?? "{}") || {}; } catch { this.pos = {}; }
-    this.view = { auto: true, z: 1, x: 0, y: 0 };
+  // Moved boxes and the zoom/pan are remembered per project folder and per map (the system map keeps the old key).
+  loadPos(dir, mapId) {
+    const key = mapId === "system" ? dir : `${dir}:${mapId}`;
+    if (this.posKey === key) return;
+    if (this.posKey !== undefined && this.view) this.views[this.posKey] = this.view;
+    this.posKey = key;
+    try { this.pos = JSON.parse(localStorage.getItem(`pos:${key}`) ?? "{}") || {}; } catch { this.pos = {}; }
+    this.view = this.views[key] ?? { auto: true, z: 1, x: 0, y: 0 };
   }
-  savePos() { try { localStorage.setItem(`pos:${this.posDir}`, JSON.stringify(this.pos)); } catch { /* no storage */ } }
+  savePos() { try { localStorage.setItem(`pos:${this.posKey}`, JSON.stringify(this.pos)); } catch { /* no storage */ } }
 
   // Leave "auto fit" keeping what is on screen now.
   manual() {
@@ -248,8 +290,8 @@ export default class LiveMap extends View {
       .on_click((_e, cx) => onClick(cx)).child(label);
   }
 
-  graph(t, g, ids, hot, availW, availH) {
-    this.loadPos(this.session().dir ?? "");
+  graph(t, g, ids, hot, availW, availH, mapId) {
+    this.loadPos(this.session().dir ?? "", mapId);
     const L = layout(g, ids);
     const az = this.appZoom();
     const fit = Math.max(0.2, Math.min(1.4, availW / L.width, (availH - 16) / L.height));

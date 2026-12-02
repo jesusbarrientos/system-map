@@ -20,50 +20,21 @@ import { execFile } from "node:child_process";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { VIEWER_HTML } from "./viewer.ts";
+import { findMaps } from "./maps.mjs";
 
 type Status = "pending" | "doing" | "done" | "blocked";
 type Step = { step: string; status: Status; components?: string[] };
 type Touch = { ts: number; mode: "read" | "edit"; count: number };
-type MapInfo = { source: string; doc: string; root: string; paths: { id: string; prefix: string }[] } | null;
+type MapInfo = { root: string; maps: { id: string; title: string; kind: string; type: string; source: string; doc: string }[]; paths: { id: string; prefix: string }[] } | null;
 
-const MAP_REL = path.join(".agents", "system-map.md");
 const ICON: Record<Status, string> = { pending: "○", doing: "▶", done: "✔", blocked: "✖" };
 const PORT_FROM = 4777;
-
-function findMap(cwd: string): MapInfo {
-	let dir = cwd;
-	for (let i = 0; i < 6; i++) {
-		const file = path.join(dir, MAP_REL);
-		if (!fs.existsSync(file)) {
-			const up = path.dirname(dir);
-			if (up === dir) break;
-			dir = up;
-			continue;
-		}
-		try {
-			const md = fs.readFileSync(file, "utf8");
-			const m = /```mermaid\s*\n([\s\S]*?)```/.exec(md);
-			if (!m) return null;
-			const source = m[1];
-			const paths = [...source.matchAll(/^\s*%%\s*path:\s*([\w.-]+)\s*=\s*(\S+)/gm)].map((x) => ({
-				id: x[1],
-				prefix: x[2].replace(/^\.?\//, ""),
-			}));
-			return { source, doc: md, root: dir, paths };
-		} catch {
-			/* keep walking up */
-		}
-		const up = path.dirname(dir);
-		if (up === dir) break;
-		dir = up;
-	}
-	return null;
-}
 
 export default function (pi: any) {
 	let plan: Step[] = [];
 	let focus: string[] = [];
 	let note = "";
+	let view = ""; // map tab the agent asked to show
 	let busy = false;
 	let touched: Record<string, Touch> = {};
 	let log: string[] = [];
@@ -83,9 +54,9 @@ export default function (pi: any) {
 	};
 
 	const snapshot = () => {
-		mapInfo = findMap(cwd);
+		mapInfo = findMaps(cwd);
 		const profile = process.env.LIVE_MAP_LABEL ?? ""; // optional text shown next to the project name
-		return { project: path.basename(cwd), profile, cwd: path.basename(cwd), dir: cwd, busy, note, plan, focus, touched, log, map: mapInfo?.source ?? null, doc: mapInfo?.doc ?? null };
+		return { project: path.basename(cwd), profile, cwd: path.basename(cwd), dir: cwd, busy, note, plan, focus, touched, log, map: mapInfo?.maps.find((m) => m.kind === "system")?.source ?? null, doc: mapInfo?.maps.find((m) => m.kind === "system")?.doc ?? null, maps: mapInfo?.maps ?? [], view };
 	};
 
 	const render = () => {
@@ -128,6 +99,7 @@ export default function (pi: any) {
 		plan = [];
 		focus = [];
 		note = "";
+		view = "";
 		touched = {};
 	};
 
@@ -138,7 +110,7 @@ export default function (pi: any) {
 			for (const e of ctx.sessionManager.getBranch()) {
 				if (e.type !== "message" || e.message?.role !== "toolResult" || e.message.toolName !== "system_live") continue;
 				const d = e.message.details;
-				if (d) ({ plan, focus, note } = { plan: d.plan ?? [], focus: d.focus ?? [], note: d.note ?? "" });
+				if (d) ({ plan, focus, note, view } = { plan: d.plan ?? [], focus: d.focus ?? [], note: d.note ?? "", view: d.view ?? "" });
 			}
 		} catch {
 			/* empty session */
@@ -209,7 +181,7 @@ export default function (pi: any) {
 	pi.on("session_start", async (_e: any, ctx: any) => {
 		uiCtx = ctx;
 		cwd = ctx.cwd || process.cwd();
-		mapInfo = findMap(cwd);
+		mapInfo = findMaps(cwd);
 		restore(ctx);
 		if (ctx.hasUI) await startServer().catch(() => {});
 		render();
@@ -255,6 +227,7 @@ export default function (pi: any) {
 		promptGuidelines: [
 			"Use system_live when starting a multi-step task to publish the plan in component language (e.g. 'Payments API: confirm asynchronously'), and call it again when the step changes or the task ends.",
 			"In system_live, 'components' and 'focus' use the ids from the repo's .agents/system-map.md diagram if it exists; never file names.",
+			"When explaining a flow or use case that has its own map in .agents/maps/, call system_live with 'map' set to that map's id so the user's panel shows it.",
 		],
 		parameters: Type.Object({
 			note: Type.Optional(Type.String({ description: "One sentence: what you are doing now and why" })),
@@ -268,6 +241,7 @@ export default function (pi: any) {
 				),
 			),
 			focus: Type.Optional(Type.Array(Type.String(), { description: "Component ids you are modifying now" })),
+			map: Type.Optional(Type.String({ description: "Id of the map tab to show in the panel: 'system' or the file name (without NN- and .md) of a map in .agents/maps/" })),
 		}),
 		async execute(_id: string, params: any, _signal: any, _onUpdate: any, ctx: any) {
 			uiCtx = ctx;
@@ -281,11 +255,12 @@ export default function (pi: any) {
 				if (doing) addLog(`Step: ${doing.step}`);
 			}
 			if (params.focus !== undefined) focus = params.focus;
+			if (params.map !== undefined) view = params.map;
 			push();
 			const done = plan.filter((s) => s.status === "done").length;
 			return {
 				content: [{ type: "text", text: `Panel updated (${done}/${plan.length} steps)${port ? ` · viewer at http://127.0.0.1:${port}` : ""}` }],
-				details: { plan, focus, note },
+				details: { plan, focus, note, view },
 			};
 		},
 	});
@@ -326,7 +301,7 @@ export default function (pi: any) {
 				const url = `http://127.0.0.1:${p}`;
 				if (process.platform === "darwin") execFile("open", [url], () => {});
 				else if (process.platform === "linux") execFile("xdg-open", [url], () => {});
-				const hint = findMap(cwd) ? "" : "\nThis repo has no .agents/system-map.md yet: ask the agent to create it (system-map skill).";
+				const hint = findMaps(cwd) ? "" : "\nThis repo has no .agents/system-map.md yet: ask the agent to create it (system-map skill).";
 				ctx.ui.notify(`Live viewer: ${url}${hint}`, "info");
 				push();
 			} catch (e: any) {

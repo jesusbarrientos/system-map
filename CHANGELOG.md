@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0] - 2026-12-02
+
+- **Several maps as tabs.** Besides `.agents/system-map.md`, every `.agents/maps/*.md` is a flow / use-case map shown as its own tab
+  (Herdr panel and browser viewer; `--map <id>` for the terminal panel). Ids are shared across maps; positions and zoom are per map;
+  a dot marks tabs with active components; tab and view choices are remembered per folder.
+- `system_live` takes `map` to switch the user's tab while the agent explains a flow.
+- Protocol: `/state` adds `maps[]` and `view` (`map` and `doc` stay for older clients).
+- Skill: flows and use cases (when to create one, numbered steps, shared ids, template).
+- Maps that are not flowcharts show a message in the Herdr panel and render in the browser viewer.
+
 ## [0.1.0] - 2026-12-02
 
 First public version.
@@ -13,6 +23,7 @@ First public version.
 
 - The Herdr mod draws every component as a rounded box; the shape that encodes the type (database, queue…) shows only in the browser and on GitHub.
 - Edges to a group are ignored; a component belongs to one group.
-- The terminal panel lists components and arrows without groups or styles.
+- The terminal panel lists components and arrows of one map without groups or styles.
+- Sequence diagrams are not drawn natively in the Herdr panel (browser viewer only).
 - Edge labels and group labels can be crossed by an edge.
 - Remote (SSH) Herdr machines are not supported yet: the mod only polls `127.0.0.1` on the local machine.
