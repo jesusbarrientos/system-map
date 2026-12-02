@@ -31,9 +31,9 @@ function defaultFill(label) {
   if (/azure/.test(l)) return "#7dd3fc";
   if (/cloudflare/.test(l)) return "#fcd34d";
   if (/vercel|netlify|render|fly/.test(l)) return "#d4d4d8";
-  if (/srv|server|servidor|vps|dokploy|docker|k8s|kubernetes|cluster|home/.test(l)) return "#c4b5fd";
+  if (/srv|server|vps|dokploy|docker|k8s|kubernetes|cluster|home/.test(l)) return "#c4b5fd";
   if (/mac|laptop|local|dev/.test(l)) return "#86efac";
-  if (/tercero|externo|external|saas/.test(l)) return "#d4d4d8";
+  if (/third|external|saas/.test(l)) return "#d4d4d8";
   return "#a1a1aa";
 }
 
