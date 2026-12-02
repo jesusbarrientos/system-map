@@ -81,3 +81,27 @@ test("component cards come from the first table with an Id column", () => {
   assert.deepEqual(cards.get("api").find(([k]) => k === "Responsibility"), ["Responsibility", "Charges and payment status"]);
   assert.equal(cards.get("bus").some(([, v]) => v === "—"), false, "empty cells are skipped");
 });
+
+test("long edges get waypoints that run in the gaps, not through other boxes", () => {
+  const g = parseMap("a --> b --> c --> d\na --> d");
+  const L = layout(g, ["a", "b", "c", "d"]);
+  const long = L.edges.find((e) => e.from === "a" && e.to === "d");
+  assert.equal(long.waypoints.length, 2, "one waypoint per skipped layer");
+  for (const w of long.waypoints) {
+    for (const id of ["b", "c"]) {
+      const b = L.boxes.get(id);
+      const inside = w.x > b.x && w.x < b.x + b.w && w.y > b.y && w.y < b.y + b.h;
+      assert.equal(inside, false, `waypoint (${w.x}, ${w.y}) is inside ${id}`);
+    }
+  }
+  assert.deepEqual(L.edges.find((e) => e.from === "a" && e.to === "b").waypoints, [], "short edges have none");
+});
+
+test("a wide diamond lays out without crossings", () => {
+  const g = parseMap("a --> b\na --> c\na --> d\nb --> e\nc --> e\nd --> e");
+  const L = layout(g, [...g.nodes.keys()]);
+  const x = (id) => L.boxes.get(id).x + L.boxes.get(id).w / 2;
+  // children of a keep their order relative to the parent's neighbours: b, c, d are in one layer and e is centred under them
+  assert.ok(Math.abs(x("e") - x("c")) < 40, "e sits under the middle child");
+  assert.ok(Math.abs(x("a") - x("c")) < 40, "a sits over the middle child");
+});

@@ -101,6 +101,7 @@ is open and how wide. Toggle it with **Map** or `cmd-alt-m`.
 
 - **Tabs** — *System* plus a tab per flow (`.agents/maps/*.md`); a dot marks the tabs where the agent is working; the agent can switch the tab for you.
 - **Focus / All** — Focus draws what the agent touches plus its neighbours; All draws everything.
+- **Lines are faint** until you point at something: hover a box (or click it) to light up its connections, hover a line to follow it.
 - **Orange pulsing** = being modified · **blue** = being read · stronger border = touched in this task.
 - **Drag a box** to move it (remembered per folder); drag a **group** to move all its members; drag the **background** to pan;
   **scroll or pinch** to zoom at the pointer; `⤢` fits the view, `↺` resets moved boxes.

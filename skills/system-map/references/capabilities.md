@@ -58,6 +58,7 @@ Reference for everything `.agents/system-map.md` can express and how the viewers
 
 - **Focus view** (default): draws the components the agent touches (edits or reads through `%% path:`, the `focus` of `system_live`, and the plan's `doing` steps) plus their direct neighbours. With no activity it draws everything. **All** draws the whole system.
 - **Activity colours:** pulsing orange = editing · blue = reading · stronger border = touched in this task (45 s memory). Arrows touching an active component turn orange.
+- **Edges are transparent until you point at something:** hovering a box (or selecting it) lights up all its connections and shows their labels; hovering a line lights up that line. The layout routes long edges through the gaps between boxes and orders boxes to reduce crossings, so you rarely need to rearrange.
 - **Interaction:** dragging a box moves it (remembered per folder); dragging a group moves all its members; dragging the background moves the map; wheel/pinch zooms at the pointer; `⤢` fits the view, `↺` resets the layout.
 - **Panel:** remembers per terminal whether it is open and how wide; follows the focused terminal and finds the pi session whose folder contains its cwd (so open pi in the folder where the map lives).
 - With no `.agents/system-map.md` in that folder or its parents, the panel asks for it to be created.
@@ -72,7 +73,7 @@ Reference for everything `.agents/system-map.md` can express and how the viewers
 
 - ≤ 15 nodes (≤ 25 when grouped). If there are more, group by host or split into one map per folder.
 - Short labels (≤ 24 characters); detail goes in the table.
-- If a crossing of arrows is in the way, do not fix it with line order: the user can move the boxes.
+- Do not fix a tangle with line order: the layout decides the order, edges are faint until hovered, and the user can move the boxes.
 
 ## Full example
 

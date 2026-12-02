@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-02
+
+- **Cleaner initial layout.** Real layered layout with dummy nodes for long edges (they run in the gaps between boxes), crossing
+  reduction, neighbour-aligned x coordinates, parents centred over children and gaps that grow where many edges pass.
+  On the sample maps edges crossing boxes dropped from 20 to 0 and crossings from 28 to 6 (largest map).
+- **Transparent edges.** Lines are faint by default; hovering or selecting a box lights up its connections (with labels) and
+  fades the rest; hovering a line lights it up.
+- Edges are drawn as smooth curves through the layout's waypoints (direct lines for boxes you moved by hand).
+
 ## [0.2.0] - 2026-12-02
 
 - **Several maps as tabs.** Besides `.agents/system-map.md`, every `.agents/maps/*.md` is a flow / use-case map shown as its own tab

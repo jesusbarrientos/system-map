@@ -42,7 +42,7 @@ export default class LiveMap extends View {
     this.states = [];
     this.sig = "";
     this.mode = props()?.mode === "all" ? "all" : "focus"; // props only come from tab.new (tests)
-    this.selected = null;
+    this.selected = props()?.select ?? null; // props only come from tab.new (tests)
     try { this.tabs = JSON.parse(localStorage.getItem("tabs") ?? "{}") || {}; } catch { this.tabs = {}; }
     this.lastViews = {};
     this.views = {};
@@ -275,6 +275,24 @@ export default class LiveMap extends View {
     this.drag = null; this.panning = null;
   }
 
+  // Which line is the pointer on? (edges are painted, not elements, so test the curves ourselves)
+  hoverAt(pt, az, cx) {
+    let best = null, bestD = 7;
+    if (pt && this.edgeHits) {
+      const x = pt.x / az, y = pt.y / az;
+      for (const h of this.edgeHits) {
+        for (let i = 0; i + 1 < h.pts.length; i++) {
+          const [ax, ay] = h.pts[i], [bx, by] = h.pts[i + 1];
+          const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
+          const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+          if (d < bestD) { bestD = d; best = h.key; }
+        }
+      }
+    }
+    if (best !== (this.hoverEdge ?? null)) { this.hoverEdge = best; cx.notify(); }
+  }
+
   startDrag(ids, e) {
     const orig = {};
     for (const id of ids) orig[id] = this.pos[id] || { dx: 0, dy: 0 };
@@ -309,7 +327,11 @@ export default class LiveMap extends View {
     const area = div().id("lm-graph").absolute().inset_0().overflow_hidden().cursor_grab()
       .on_mouse_down("left", (e) => { this.manual(); this.panning = { sx: e.position.x, sy: e.position.y, x0: this.view.x, y0: this.view.y }; this.moved = false; })
       .on_mouse_move((e, cx) => {
-        if (e.pressed_button !== "left") { if (this.drag || this.panning) this.endDrag(); return; }
+        if (e.pressed_button !== "left") {
+          if (this.drag || this.panning) this.endDrag();
+          this.hoverAt(e.local_position, az, cx);
+          return;
+        }
         if (this.drag) {
           const d = this.drag, zz = this.eff.z;
           const dx = (e.position.x - d.sx) / az, dy = (e.position.y - d.sy) / az;
@@ -327,46 +349,61 @@ export default class LiveMap extends View {
       .on_scroll_wheel((e, cx) => this.zoomAt(e.local_position, Math.exp(-e.delta.y / 250), cx))
       .on_pinch((e, cx) => this.zoomAt(e.local_position, 1 + e.delta, cx));
 
-    // Edges: each end leaves/enters the side of the box that faces the other box (top, bottom, left or right);
-    // several edges on one side are spread along it. One path per style: a handful of draw calls.
-    const groups = { solid: PathBuilder.stroke(1.4), dash: PathBuilder.stroke(1.4).dash_array([4, 3]), hotSolid: PathBuilder.stroke(2), hotDash: PathBuilder.stroke(2).dash_array([4, 3]) };
-    const heads = { n: PathBuilder.fill(), h: PathBuilder.fill() };
+    // Edges are transparent until you point at something: hover a box (or select it) to light up its connections,
+    // or hover a line to see where it goes. Each end leaves/enters the side of its box that faces the other end;
+    // several edges on one side are spread along it; long edges follow the waypoints of the layout (the gaps
+    // between boxes). One path per style: a handful of draw calls.
+    const NORMAL = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+    const lit = new Set([this.hoverNode, this.selected].filter(Boolean));
+    const anyLit = lit.size > 0 || Boolean(this.hoverEdge);
+    const ah = Math.max(5, 8 * Math.min(1, z));
+    const groups = {
+      n: PathBuilder.stroke(1.3), nd: PathBuilder.stroke(1.3).dash_array([4, 3]),
+      hot: PathBuilder.stroke(2), hotd: PathBuilder.stroke(2).dash_array([4, 3]),
+      hl: PathBuilder.stroke(2.4), hld: PathBuilder.stroke(2.4).dash_array([4, 3]),
+    };
+    const heads = { n: PathBuilder.fill(), hot: PathBuilder.fill(), hl: PathBuilder.fill() };
     const used = {};
     const labels = [];
-    const ah = Math.max(5, 8 * Math.min(1, z));
-    const NORMAL = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+    const hits = [];
     // A pair connected both ways (or listed twice) is drawn once, with an arrowhead at each end when it goes both ways.
     const merged = new Map();
     for (const e of L.edges) {
       const k = e.from < e.to ? e.from + "|" + e.to : e.to + "|" + e.from;
       const m = merged.get(k);
-      if (!m) merged.set(k, { ...e, both: false, labels: e.label ? [e.label] : [] });
+      if (!m) merged.set(k, { ...e, key: k, both: false, labels: e.label ? [e.label] : [] });
       else {
         if (m.from !== e.from) m.both = true;
         if (e.label && !m.labels.includes(e.label)) m.labels.push(e.label);
         m.dashed = m.dashed && e.dashed;
       }
     }
+    const toScreen = (p) => ({ x: p.x * z + v.x, y: p.y * z + v.y });
     const plans = [];
     for (const e of [...merged.values()].map((m) => ({ ...m, label: m.labels.join(" · ") }))) {
       const a = boxes.get(e.from), b = boxes.get(e.to);
       if (!a || !b) continue;
-      const dx = (b.x + b.w / 2) - (a.x + a.w / 2), dy = (b.y + b.h / 2) - (a.y + a.h / 2);
-      const horizontal = Math.abs(dx) / ((a.w + b.w) / 2) > Math.abs(dy) / ((a.h + b.h) / 2);
-      const sa = horizontal ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
-      const sb = horizontal ? (dx >= 0 ? "left" : "right") : (dy >= 0 ? "top" : "bottom");
-      plans.push({ e, a, b, sa, sb });
+      // Waypoints belong to the automatic layout: once either end was moved by hand, draw the line directly.
+      const moved = Boolean(this.pos[e.from] || this.pos[e.to]);
+      const wps = moved ? [] : (e.waypoints || []).map(toScreen);
+      const pseudo = (p) => ({ x: p.x, y: p.y, w: 0, h: 0 });
+      const towardA = wps.length ? pseudo(wps[0]) : b;
+      const towardB = wps.length ? pseudo(wps[wps.length - 1]) : a;
+      const side = (from, to) => {
+        const dx = (to.x + to.w / 2) - (from.x + from.w / 2), dy = (to.y + to.h / 2) - (from.y + from.h / 2);
+        const horizontal = Math.abs(dx) / ((from.w + to.w) / 2 || 1) > Math.abs(dy) / ((from.h + to.h) / 2 || 1);
+        return horizontal ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
+      };
+      plans.push({ e, a, b, wps, towardA, towardB, sa: side(a, towardA), sb: side(b, towardB) });
     }
     // Spread the ports of each (box, side) along that side, ordered by where the other end is.
     const ports = new Map();
     const reg = (id, side, p, other) => { const k = id + "|" + side; (ports.get(k) ?? ports.set(k, []).get(k)).push({ p, other }); };
-    for (const p of plans) {
-      reg(p.e.from, p.sa, p, p.b); reg(p.e.to, p.sb, p, p.a);
-    }
+    for (const p of plans) { reg(p.e.from, p.sa, p, p.towardA); reg(p.e.to, p.sb, p, p.towardB); }
     const spot = (box, side, plan, which) => {
       const list = ports.get((which === "a" ? plan.e.from : plan.e.to) + "|" + side);
       const vertical = side === "top" || side === "bottom";
-      list.sort((u, v) => (vertical ? (u.other.x + u.other.w / 2) - (v.other.x + v.other.w / 2) : (u.other.y + u.other.h / 2) - (v.other.y + v.other.h / 2)));
+      list.sort((u, v2) => (vertical ? (u.other.x + u.other.w / 2) - (v2.other.x + v2.other.w / 2) : (u.other.y + u.other.h / 2) - (v2.other.y + v2.other.h / 2)));
       const i = list.findIndex((q) => q.p === plan), f = (i + 1) / (list.length + 1);
       return side === "top" ? [box.x + box.w * f, box.y] : side === "bottom" ? [box.x + box.w * f, box.y + box.h]
         : side === "left" ? [box.x, box.y + box.h * f] : [box.x + box.w, box.y + box.h * f];
@@ -375,25 +412,48 @@ export default class LiveMap extends View {
       const [x1, y1] = spot(p.a, p.sa, p, "a");
       const [x2, y2] = spot(p.b, p.sb, p, "b");
       const na = NORMAL[p.sa], nb = NORMAL[p.sb];
-      const d = Math.max(18 * z, Math.hypot(x2 - x1, y2 - y1) / 3);
-      const c1x = x1 + na[0] * d, c1y = y1 + na[1] * d, c2x = x2 + nb[0] * d, c2y = y2 + nb[1] * d;
-      // The curve ends at the arrow's base; the arrow's tip touches the box.
-      const bx = x2 + nb[0] * ah, by = y2 + nb[1] * ah;
+      const lit1 = lit.has(p.e.from) || lit.has(p.e.to) || this.hoverEdge === p.e.key;
       const isHot = hot[p.e.from] === "edit" || hot[p.e.to] === "edit";
-      const key = (isHot ? "hot" : "") + (p.e.dashed ? (isHot ? "Dash" : "dash") : (isHot ? "Solid" : "solid"));
-      // With a head at both ends the curve starts at the first head's base too.
+      const cls = lit1 ? "hl" : isHot ? "hot" : "n";
+      const key = cls + (p.e.dashed ? "d" : "");
+      // The curve ends at the arrow's base; the arrow's tip touches the box. With a head at both ends it starts at a base too.
       const sx = p.e.both ? x1 + na[0] * ah : x1, sy = p.e.both ? y1 + na[1] * ah : y1;
-      groups[key].move_to(sx, sy).cubic_bezier_to(bx, by, c1x, c1y, c2x, c2y);
+      const bx = x2 + nb[0] * ah, by = y2 + nb[1] * ah;
+      const pts = [[sx, sy], ...p.wps.map((w) => [w.x, w.y]), [bx, by]];
+      const tan = pts.map((q, i) => {
+        if (i === 0) return na;
+        if (i === pts.length - 1) return [-nb[0], -nb[1]];
+        const dx = pts[i + 1][0] - pts[i - 1][0], dy = pts[i + 1][1] - pts[i - 1][1], l = Math.hypot(dx, dy) || 1;
+        return [dx / l, dy / l];
+      });
+      const g = groups[key];
+      const sampled = [[sx, sy]];
+      g.move_to(sx, sy);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, ay] = pts[i], [cx2, cy2] = pts[i + 1];
+        const k = Math.max(14 * z, Math.hypot(cx2 - ax, cy2 - ay) * 0.4);
+        const c1x = ax + tan[i][0] * k, c1y = ay + tan[i][1] * k, c2x = cx2 - tan[i + 1][0] * k, c2y = cy2 - tan[i + 1][1] * k;
+        g.cubic_bezier_to(cx2, cy2, c1x, c1y, c2x, c2y);
+        for (let s2 = 1; s2 <= 10; s2++) {
+          const t2 = s2 / 10, u = 1 - t2;
+          sampled.push([u * u * u * ax + 3 * u * u * t2 * c1x + 3 * u * t2 * t2 * c2x + t2 * t2 * t2 * cx2, u * u * u * ay + 3 * u * u * t2 * c1y + 3 * u * t2 * t2 * c2y + t2 * t2 * t2 * cy2]);
+        }
+      }
       used[key] = true;
+      hits.push({ key: p.e.key, pts: sampled });
       const px = -nb[1], py = nb[0]; // perpendicular to the side's normal
-      heads[isHot ? "h" : "n"].add_polygon([[x2, y2], [bx + px * ah / 1.7, by + py * ah / 1.7], [bx - px * ah / 1.7, by - py * ah / 1.7]], true);
+      heads[cls].add_polygon([[x2, y2], [bx + px * ah / 1.7, by + py * ah / 1.7], [bx - px * ah / 1.7, by - py * ah / 1.7]], true);
       if (p.e.both) {
         const qx = -na[1], qy = na[0];
-        heads[isHot ? "h" : "n"].add_polygon([[x1, y1], [sx + qx * ah / 1.7, sy + qy * ah / 1.7], [sx - qx * ah / 1.7, sy - qy * ah / 1.7]], true);
+        heads[cls].add_polygon([[x1, y1], [sx + qx * ah / 1.7, sy + qy * ah / 1.7], [sx - qx * ah / 1.7, sy - qy * ah / 1.7]], true);
       }
-      used[isHot ? "h" : "n"] = true;
-      if (p.e.label && z >= 0.8 && ids.length <= 12) labels.push({ x: (x1 + 3 * c1x + 3 * c2x + x2) / 8 + 4, y: (y1 + 3 * c1y + 3 * c2y + y2) / 8 - 6, text: p.e.label });
+      used[cls] = true;
+      if (p.e.label && z >= 0.8 && (lit1 || ids.length <= 8)) {
+        const mid = sampled[Math.floor(sampled.length / 2)];
+        labels.push({ x: mid[0] + 4, y: mid[1] - 6, text: p.e.label, lit: lit1 });
+      }
     }
+    this.edgeHits = hits;
     // Groups (a server, a cloud…): a box around its members, following them when they move. Style comes from
     // the map (`style <group> fill:#fed7aa,stroke:#fb923c,color:#7c2d12`); otherwise a colour by name.
     const grect = new Map();
@@ -418,15 +478,20 @@ export default class LiveMap extends View {
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.startDrag(members(g.id), e); }));
       glabels.push({ g, r, st });
     }
-    const colorOf = (k) => (k.startsWith("hot") || k === "h" ? EDIT : t.dim);
-    for (const k of Object.keys(groups)) if (used[k]) area.child(window.paint_path(groups[k].build(), colorOf(k)).absolute().inset_0());
-    for (const k of Object.keys(heads)) if (used[k]) area.child(window.paint_path(heads[k].build(), colorOf(k)).absolute().inset_0());
+    const edgeColor = (k) => {
+      const cls = k.startsWith("hl") ? "hl" : k.startsWith("hot") ? "hot" : "n";
+      if (cls === "hl") return t.accent;
+      if (cls === "hot") return withAlpha(EDIT, anyLit ? 0x44 : 0xaa);
+      return withAlpha(t.dim, anyLit ? 0x1c : 0x3c);
+    };
+    for (const k of Object.keys(groups)) if (used[k]) area.child(window.paint_path(groups[k].build(), edgeColor(k)).absolute().inset_0());
+    for (const k of Object.keys(heads)) if (used[k]) area.child(window.paint_path(heads[k].build(), edgeColor(k)).absolute().inset_0());
     // Group names go above the edges so a line never hides them.
     for (const { g, r, st } of glabels) {
       area.child(div().id(`gl-${g.id}`).absolute().left(r.x + 10 * z).top(r.y + 5 * z).text_size(Math.max(9, Math.min(15, 11 * z))).font_semibold()
         .text_color(st.color ?? t.muted).child(g.label));
     }
-    for (const [i, l] of labels.entries()) area.child(div().id(`el-${i}`).absolute().left(l.x).top(l.y).text_size(9).text_color(t.dim).child(l.text));
+    for (const [i, l] of labels.entries()) area.child(div().id(`el-${i}`).absolute().left(l.x).top(l.y).text_size(l.lit ? 10 : 9).text_color(l.lit ? t.foreground : t.dim).opacity(l.lit ? 1 : 0.55).child(l.text));
 
     // Components (draggable).
     for (const b of boxes.values()) {
@@ -449,6 +514,7 @@ export default class LiveMap extends View {
           cx.stop_propagation();
           this.startDrag([b.id], e);
         })
+        .on_hover((h, cx) => { if (h && this.hoverNode !== b.id) { this.hoverNode = b.id; cx.notify(); } else if (!h && this.hoverNode === b.id) { this.hoverNode = null; cx.notify(); } })
         .on_click((_e, cx) => { if (this.moved) return; this.selected = this.selected === b.id ? null : b.id; cx.notify(); })
         .child(div().truncate().child(n.label)));
     }
