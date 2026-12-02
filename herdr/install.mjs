@@ -25,7 +25,17 @@ const backup = (file) => { const b = `${file}.bak-live-map`; if (fs.existsSync(f
 
 // 1) the mod
 fs.rmSync(path.join(mods, ID), { recursive: true, force: true });
-if (!remove) { fs.mkdirSync(mods, { recursive: true }); fs.cpSync(path.join(here, 'mods', ID), path.join(mods, ID), { recursive: true }); }
+if (!remove) {
+  const src = path.join(here, '..', 'mods', ID);
+  fs.mkdirSync(mods, { recursive: true });
+  fs.cpSync(src, path.join(mods, ID), { recursive: true });
+  // The repo's mod.json docks the panel on the right by itself (the herdr.dev way). Here the installer adds its own
+  // `live-panel` column to the layout, so keep Herdr from docking a second copy and add a command-palette entry.
+  fs.writeFileSync(path.join(mods, ID, 'mod.json'), JSON.stringify({
+    place: 'none', title: 'Live map',
+    palette: [{ title: 'Toggle live map panel', command: 'layout.toggle', args: { id: 'live-panel' }, words: 'agent system map architecture' }],
+  }) + '\n');
+}
 
 // 3) the tab bar with a Map button (a patched copy of the shipped `tabs`)
 const tabsLive = path.join(mods, 'tabs-live');
@@ -48,7 +58,7 @@ if (!remove) {
     for (const f of fs.readdirSync(src)) if (f !== 'main.js' && f !== 'mod.json') fs.cpSync(path.join(src, f), path.join(tabsLive, f), { recursive: true });
     fs.writeFileSync(path.join(tabsLive, 'main.js'), patched);
     fs.writeFileSync(path.join(tabsLive, 'mod.json'), JSON.stringify({ place: 'none', title: 'Tabs (with live map)' }) + '\n');
-    fs.copyFileSync(path.join(here, 'mods', ID, 'map.svg'), path.join(tabsLive, 'map.svg'));
+    fs.copyFileSync(path.join(here, '..', 'mods', ID, 'map.svg'), path.join(tabsLive, 'map.svg'));
     tabsPatched = true;
   } else {
     console.warn('! The shipped tab bar changed shape: no Map button added (the panel still works with cmd-alt-m).');

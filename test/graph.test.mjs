@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { parseMap, parseCards, pickIds, layout } from "../herdr/mods/live-map/graph.js";
+import { parseMap, parseCards, pickIds, layout } from "../mods/live-map/graph.js";
 
 const example = fs.readFileSync(new URL("../examples/system-map.md", import.meta.url), "utf8");
 const mermaid = /```mermaid\n([\s\S]*?)```/.exec(example)[1];

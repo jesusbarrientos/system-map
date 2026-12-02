@@ -39,6 +39,8 @@ test("installs the mod, the panel, the Map button and the key; is idempotent", (
   const home = fakeHome();
   assert.equal(run(home).status, 0);
   assert.ok(fs.existsSync(path.join(home, "mods", "live-map", "main.js")));
+  const modJson = JSON.parse(fs.readFileSync(path.join(home, "mods", "live-map", "mod.json"), "utf8"));
+  assert.equal(modJson.place, "none", "the installer adds its own column, so Herdr must not dock a second copy");
   assert.match(fs.readFileSync(path.join(home, "mods", "tabs-live", "main.js"), "utf8"), /liveButton/);
   const layout = read(home, "layouts/main.json");
   const body = layout.children.find((c) => c.id === "work-body");

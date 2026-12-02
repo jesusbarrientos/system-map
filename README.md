@@ -6,7 +6,7 @@ You stopped reviewing code, but you still decide how the system is built: which 
 runs where, who owns the data. This package gives your agents a shared, living **system map** and a live view of
 which part of it they are touching right now.
 
-<p align="center"><img src="docs/preview.png" alt="Live map: groups for Vercel, AWS and third parties, with the components the agent is editing highlighted" width="420"></p>
+<p align="center"><img src="preview.png" alt="Live map: groups for Vercel, AWS and third parties, with the components the agent is editing highlighted" width="420"></p>
 
 It has three parts that work together (and each one is useful alone):
 
@@ -59,6 +59,15 @@ Requires pi ≥ 1.5. The extension has no runtime dependencies. Optional: set `L
 your profile name) next to the project name in the viewers.
 
 ### 2. The Herdr panel (optional)
+
+**From the Herdr gallery** — ask your agent inside Herdr:
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: herdr.dev/mods/jesusbarrientos/system-map
+```
+
+That adds the panel, docked on the right. For the full setup (a **Map** button in the top bar, `cmd-alt-m`, and a panel
+column in your layout) use the installer instead:
 
 ```bash
 git clone https://github.com/jesusbarrientos/system-map && cd system-map
@@ -132,7 +141,8 @@ Layout of the repo:
 ```
 extensions/live-map/   pi extension (system_live tool, local viewer, terminal panel)
 skills/system-map/     the skill and its references
-herdr/mods/live-map/   the Herdr mod (main.js UI, graph.js parser + layout)
+mods/live-map/         the Herdr mod (main.js UI, graph.js parser + layout) — the gallery mod
+RECIPE.md preview.png  what herdr.dev lists for the mod
 herdr/install.mjs      installer for the Herdr app
 docs/  examples/  test/
 ```

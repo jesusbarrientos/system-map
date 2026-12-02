@@ -54,10 +54,16 @@ export default class LiveMap extends View {
   // Changing space or agent restores that terminal's choice; a terminal with none inherits the current state.
   // Runs on a timer too because a hidden panel is not rendered.
   syncPanel() {
+    // Find this mod's own block in the layout and the node that sizes it (the nearest ancestor with a pixel width).
     let node = null;
     try {
-      const find = (n) => (n?.id === "live-panel" ? n : (n?.children || []).map(find).find(Boolean));
-      node = find(appLayout());
+      const walk = (n, sized) => {
+        const here = n?.size?.px ? n : sized;
+        if (n?.content?.mod === "live-map" && !n.floating) return here ?? n;
+        for (const c of n?.children || []) { const r = walk(c, here); if (r) return r; }
+        return null;
+      };
+      node = walk(appLayout(), null);
     } catch { /* no layout (check mode) */ }
     const f = focused();
     const key = f?.terminal ?? f?.space ?? null;
@@ -70,8 +76,8 @@ export default class LiveMap extends View {
       const saved = this.panelStore[key];
       if (saved && !same(saved, now)) {
         this.pending = { want: saved, until: Date.now() + 1500 };
-        if (saved.hidden) run("layout.hide", { id: "live-panel" });
-        else { run("layout.show", { id: "live-panel" }); run("layout.resize", { id: "live-panel", px: saved.px }); }
+        if (saved.hidden) run("layout.hide", { id: node.id });
+        else { run("layout.show", { id: node.id }); run("layout.resize", { id: node.id, px: saved.px }); }
         return;
       }
     }

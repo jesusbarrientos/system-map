@@ -1,1 +1,0 @@
-{ "place": "none", "title": "Live map", "palette": [{ "title": "Toggle live map panel", "command": "layout.toggle", "args": { "id": "live-panel" }, "words": "agent system map architecture" }] }

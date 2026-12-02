@@ -1,6 +1,6 @@
 node_modules/
 .DS_Store
 # Herdr writes its type files into every mod folder it loads
-herdr/mods/*/gpui-kit.d.ts
-herdr/mods/*/herdr.d.ts
-herdr/mods/*/jsconfig.json
+mods/*/gpui-kit.d.ts
+mods/*/herdr.d.ts
+mods/*/jsconfig.json
