@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1] - 2026-12-02
+
+- The Herdr installer warns when the mod used to be installed as a symlink (Herdr keeps watching the old link target and may keep running old code until it is restarted once); documented in the README troubleshooting table.
+
 ## [0.3.0] - 2026-12-02
 
 - **Cleaner initial layout.** Real layered layout with dummy nodes for long edges (they run in the gaps between boxes), crossing
