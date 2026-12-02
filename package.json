@@ -1,0 +1,20 @@
+{
+  "name": "agent-system-map",
+  "version": "0.1.0",
+  "description": "A live system map for coding agents: a pi extension, a Herdr side-panel mod and a skill that keeps .agents/system-map.md up to date.",
+  "keywords": ["pi-package", "herdr-mod", "coding-agents", "architecture", "mermaid", "system-map"],
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "pi": {
+    "extensions": ["./extensions/live-map/index.ts"],
+    "skills": ["./skills"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "typebox": "*"
+  },
+  "files": ["extensions", "skills", "herdr", "docs", "examples", "RECIPE.md", "README.md", "CHANGELOG.md", "LICENSE"]
+}
