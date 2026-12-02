@@ -24,6 +24,8 @@ if (!fs.existsSync(home)) { console.error(`Herdr app home not found: ${home}`); 
 const backup = (file) => { const b = `${file}.bak-live-map`; if (fs.existsSync(file) && !fs.existsSync(b)) fs.copyFileSync(file, b); };
 
 // 1) the mod
+let wasLink = false;
+try { wasLink = fs.lstatSync(path.join(mods, ID)).isSymbolicLink(); } catch { /* not there yet */ }
 fs.rmSync(path.join(mods, ID), { recursive: true, force: true });
 if (!remove) {
   const src = path.join(here, '..', 'mods', ID);
@@ -98,5 +100,6 @@ try {
   if (JSON.stringify(keys) !== kb) { backup(keysFile); fs.writeFileSync(keysFile, JSON.stringify(keys, null, 2) + '\n'); }
 } catch { /* no keys.json: skip */ }
 
+if (wasLink) console.warn('! The mod used to be a symlink: Herdr keeps watching the old link target and may keep running the old code. Quit and reopen Herdr once (your terminals keep running).');
 console.log(remove ? 'live-map removed from Herdr'
   : `live-map installed (layout "${layoutName}"): side panel${tabsPatched ? ', Map button in the top bar' : ''}, toggle cmd-alt-m.`);

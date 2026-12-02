@@ -129,6 +129,7 @@ lines, the map file and the project folder path — never commands, file names o
 |---|---|
 | Panel says *No pi session for this folder* | pi must be running with the extension loaded (`/reload`), in the folder (or a parent of the folder) of the focused terminal. |
 | *This folder has no .agents/system-map.md* | Ask the agent: "update the system map". |
+| The panel keeps running an old version after updating | If the mod was first installed as a symlink, Herdr keeps watching the old link target (the app reports `reloading … does not exist` in `herdr-app status`). Quit and reopen Herdr once — your terminals keep running — and update with `node herdr/install.mjs` afterwards. |
 | Edits to the mod do not show | Herdr does not hot-reload a mod through a symlink: re-run `node herdr/install.mjs` (it copies). |
 | Map button missing after a Herdr update | Re-run `node herdr/install.mjs` to patch the new tab bar; if Herdr changed its shape the installer says so and the panel still works with `cmd-alt-m`. |
 | Browser viewer is blank | It loads Mermaid from a CDN: needs internet. The Herdr panel does not. |
