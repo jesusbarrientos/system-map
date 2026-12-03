@@ -59,30 +59,11 @@ export default function (pi: any) {
 		return { project: path.basename(cwd), profile, cwd: path.basename(cwd), dir: cwd, busy, note, plan, focus, touched, log, map: mapInfo?.maps.find((m) => m.kind === "system")?.source ?? null, doc: mapInfo?.maps.find((m) => m.kind === "system")?.doc ?? null, maps: mapInfo?.maps ?? [], view };
 	};
 
+	// Terminal output intentionally disabled: Live is shown only in the app's Map sidebar.
 	const render = () => {
 		if (!uiCtx?.hasUI) return;
-		const hasPlan = plan.length > 0;
-		const comps = Object.entries(touched);
-		if (!busy && !hasPlan && !note) {
-			uiCtx.ui.setWidget("live-map", undefined);
-			uiCtx.ui.setStatus("live-map", port ? `live :${port}` : undefined);
-			return;
-		}
-		const lines: string[] = [];
-		lines.push(`${busy ? "◉" : "○"} Live${note ? " · " + note : ""}`);
-		for (const s of plan.slice(0, 7)) {
-			const c = s.components?.length ? `  [${s.components.join(", ")}]` : "";
-			lines.push(`  ${ICON[s.status]} ${s.step}${c}`);
-		}
-		if (plan.length > 7) lines.push(`  … +${plan.length - 7} steps`);
-		const chips = [
-			...focus.map((id) => `${id}✎`),
-			...comps.filter(([id]) => !focus.includes(id)).map(([id, t]) => `${id}${t.mode === "edit" ? "✎" : "·"}`),
-		];
-		if (chips.length) lines.push(`  Components: ${chips.join("  ")}`);
-		if (port) lines.push(`  Diagram: http://127.0.0.1:${port}`);
-		uiCtx.ui.setWidget("live-map", lines);
-		uiCtx.ui.setStatus("live-map", port ? `live :${port}` : undefined);
+		uiCtx.ui.setWidget("live-map", undefined);
+		uiCtx.ui.setStatus("live-map", undefined);
 	};
 
 	const push = () => {
