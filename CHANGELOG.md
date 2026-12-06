@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] - 2026-12-04
+
+- Removed the terminal widget ("Live" block under the editor); the live state is shown only in the app's Map sidebar, `/live` viewer and side panel.
+
 ## [0.3.1] - 2026-12-02
 
 - The Herdr installer warns when the mod used to be installed as a symlink (Herdr keeps watching the old link target and may keep running old code until it is restarted once); documented in the README troubleshooting table.
