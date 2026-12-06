@@ -1,6 +1,6 @@
 {
   "name": "system-map",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A live system map for coding agents: a pi extension, a Herdr side-panel mod and a skill that keeps .agents/system-map.md up to date.",
   "keywords": ["pi-package", "herdr-mod", "coding-agents", "architecture", "mermaid", "system-map"],
   "license": "MIT",
